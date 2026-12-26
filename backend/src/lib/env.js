@@ -13,5 +13,8 @@ export const ENV = {
   STREAM_API_KEY: process.env.STREAM_API_KEY,
   STREAM_API_SECRET: process.env.STREAM_API_SECRET,
 
+  JDOODLE_CLIENT_ID: process.env.JDOODLE_CLIENT_ID,
+  JDOODLE_CLIENT_SECRET: process.env.JDOODLE_CLIENT_SECRET,
+
   CLIENT_URL: process.env.CLIENT_URL,
 };
