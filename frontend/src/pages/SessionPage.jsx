@@ -16,14 +16,15 @@ import OutputPanel from "../components/OutputPanel";
 import useStreamClient from "../hooks/useStreamClient";
 import { StreamCall, StreamVideo } from "@stream-io/video-react-sdk";
 import VideoCallUI from "../components/VideoCallUI";
-import { executeCode } from "../lib/piston";
+import { useExecuteCode } from "../hooks/useExecuteCode";
+import toast from "react-hot-toast";
 
 function SessionPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useUser();
   const [output, setOutput] = useState(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const executeCodeMutation = useExecuteCode();
 
   const {
     data: sessionData,
@@ -48,7 +49,7 @@ function SessionPage() {
 
   const [selectedLanguage, setSelectedLanguage] = useState("javascript");
   const [code, setCode] = useState(
-    problemData?.starterCode?.[selectedLanguage] || ""
+    problemData?.starterCode?.[selectedLanguage] || "",
   );
 
   // auto-join session if user is not already a participant and not the host
@@ -85,18 +86,33 @@ function SessionPage() {
   };
 
   const handleRunCode = async () => {
-    setIsRunning(true);
-    setOutput(null);
+    try {
+      setOutput(null);
 
-    const result = await executeCode(selectedLanguage, code);
-    setOutput(result);
-    setIsRunning(false);
+      const result = await executeCodeMutation.mutateAsync({
+        language: selectedLanguage,
+        code,
+      });
+
+      setOutput(result);
+    } catch (error) {
+      const message =
+        error.response?.data?.error || error.message || "Code execution failed";
+
+      setOutput({
+        success: false,
+        output: "",
+        error: message,
+      });
+
+      toast.error(message);
+    }
   };
 
   const handleEndSession = () => {
     if (
       confirm(
-        "Are you sure you want to end this session? All participants will be notified."
+        "Are you sure you want to end this session? All participants will be notified.",
       )
     ) {
       // this will navigate the HOST to dashboard
@@ -139,7 +155,7 @@ function SessionPage() {
                       <div className="flex items-center gap-3">
                         <span
                           className={`badge badge-lg ${getDifficultyBadgeClass(
-                            session?.difficulty
+                            session?.difficulty,
                           )}`}
                         >
                           {session?.difficulty.slice(0, 1).toUpperCase() +
@@ -266,7 +282,7 @@ function SessionPage() {
                     <CodeEditorPanel
                       selectedLanguage={selectedLanguage}
                       code={code}
-                      isRunning={isRunning}
+                      isRunning={executeCodeMutation.isPending}
                       onLanguageChange={handleLanguageChange}
                       onCodeChange={(value) => setCode(value)}
                       onRunCode={handleRunCode}

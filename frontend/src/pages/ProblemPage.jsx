@@ -6,7 +6,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import ProblemDescription from "../components/ProblemDescription";
 import OutputPanel from "../components/OutputPanel";
 import CodeEditorPanel from "../components/CodeEditorPanel";
-import { executeCode } from "../lib/piston";
+import { useExecuteCode } from "../hooks/useExecuteCode";
 import toast from "react-hot-toast";
 import confetti from "canvas-confetti";
  
@@ -20,7 +20,7 @@ function ProblemPage() {
     PROBLEMS[currentProblemId].starterCode.javascript
   );
   const [output, setOutput] = useState(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const executeCodeMutation = useExecuteCode();
 
   const currentProblem = PROBLEMS[currentProblemId];
 
@@ -82,27 +82,40 @@ function ProblemPage() {
   };
 
   const handleRunCode = async () => {
-    setIsRunning(true);
-    setOutput(null);
+    try {
+      setOutput(null);
 
-    const result = await executeCode(selectedLanguage, code);
-    setOutput(result);
-    setIsRunning(false);
+      const result = await executeCodeMutation.mutateAsync({
+        language: selectedLanguage,
+        code,
+      });
 
-    //Check if code executes successfully and matches expected output
+      setOutput(result);
 
-    if (result.success) {
-      const expectedOutput = currentProblem.expectedOutput[selectedLanguage];
-      const testsPassed = checkIfTestsPassed(result.output, expectedOutput);
+      if (result.success) {
+        const expectedOutput = currentProblem.expectedOutput[selectedLanguage];
+        const testsPassed = checkIfTestsPassed(result.output, expectedOutput);
 
-      if (testsPassed) {
-        triggerConfetti();
-        toast.success("All test passed! Great Job!");
+        if (testsPassed) {
+          triggerConfetti();
+          toast.success("All test passed! Great Job!");
+        } else {
+          toast.error("Test failed, check your code");
+        }
       } else {
-        toast.error("Test failed, check your code");
+        toast.error("Code execution failed!");
       }
-    } else {
-      toast.error("Code execution failed!");
+    } catch (error) {
+      const message =
+        error.response?.data?.error || error.message || "Code execution failed";
+
+      setOutput({
+        success: false,
+        error: message,
+        output: "",
+      });
+
+      toast.error(message);
     }
   };
 
@@ -132,7 +145,7 @@ function ProblemPage() {
                 <CodeEditorPanel
                   selectedLanguage={selectedLanguage}
                   code={code}
-                  isRunning={isRunning}
+                  isRunning={executeCodeMutation.isPending}
                   onLanguageChange={handleLanguageChange}
                   onCodeChange={setCode}
                   onRunCode={handleRunCode}
